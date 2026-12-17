@@ -58,7 +58,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 
 <div class="ov" id="edit" hidden style="background:none;align-items:flex-start;pointer-events:none">
   <div class="card" style="pointer-events:auto;padding:12px 14px;width:min(760px,100%)">
-    <div style="font-size:14px;color:#d8d3f3">Apuntá a tu pared con buena luz. Las líneas naranjas son los bordes que el juego encontró solo (se actualizan en vivo). Si falta alguno, arrastrá un rectángulo encima; tocá uno turquesa para borrarlo. Tocá uno para borrarlo. El personaje podrá pararse arriba y colgarse con la tela.</div>
+    <div style="font-size:14px;color:#d8d3f3">Apuntá a tu pared con buena luz. Las líneas naranjas son los bordes que el juego encontró solo (se actualizan en vivo). Si falta alguno, arrastrá un rectángulo encima; tocá uno turquesa para borrarlo. Al jugar las líneas se esconden, y si no tocás nada unos segundos Cornudín explora solo. Tocá uno para borrarlo. El personaje podrá pararse arriba y colgarse con la tela.</div>
     <div class="btns" style="margin:8px 0 0">
       <button id="eGo">¡Jugar!</button>
       <button class="hot" id="eAuto">Detección automática: sí</button>
@@ -256,12 +256,20 @@ function drawHero(g, x, y, face, pose, t, aim) {
   let la = 0, lb = 0, armA = 0.5, armB = -0.4;
   if (pose === 'run') { la = Math.sin(t * 14) * 0.75; lb = -la; armA = -la * 0.8; armB = la * 0.8; }
   if (pose === 'jump') { la = -0.6; lb = 0.5; armA = -2.4; armB = 0.9; }
-  if (pose === 'swing') { la = 0.4; lb = -0.3; armB = 0.8; }
+  if (pose === 'swing' || pose === 'climb') { la = 0.4; lb = -0.3; armB = 0.8; }
+  if (pose === 'sit') { g.translate(0, 10); }
   const hip = -22, sh = -42;
+  const sw = Math.sin(t * 3) * 0.35;
   // back leg & arm
-  limb(g, -3, hip, -3 + Math.sin(lb) * 22, hip + Math.cos(lb) * 22, 9, C.suit2);
-  limb(g, -3 + Math.sin(lb) * 22, hip + Math.cos(lb) * 22, -3 + Math.sin(lb) * 22 + 4, hip + Math.cos(lb) * 22, 9, C.dark);
-  limb(g, -4, sh, -4 + Math.sin(armB) * 18, sh + Math.cos(armB) * 18, 7, C.suit2);
+  if (pose === 'sit') {
+    limb(g, -2, hip, 14, hip, 9, C.suit2); limb(g, 14, hip, 16 + Math.sin(-sw) * 10, hip + 16, 9, C.suit2); limb(g, 16 + Math.sin(-sw) * 10, hip + 16, 20 + Math.sin(-sw) * 10, hip + 17, 9, C.dark);
+  } else {
+    limb(g, -3, hip, -3 + Math.sin(lb) * 22, hip + Math.cos(lb) * 22, 9, C.suit2);
+    limb(g, -3 + Math.sin(lb) * 22, hip + Math.cos(lb) * 22, -3 + Math.sin(lb) * 22 + 4, hip + Math.cos(lb) * 22, 9, C.dark);
+  }
+  if (pose === 'climb' && aim !== null && aim !== undefined) { const r = 14 + Math.sin(t * 16) * 6; limb(g, -4, sh, -4 + Math.cos(aim) * r, sh + Math.sin(aim) * r, 7, C.suit2); }
+  else if (pose === 'sit') limb(g, -4, sh, -10, sh + 16, 7, C.suit2);
+  else limb(g, -4, sh, -4 + Math.sin(armB) * 18, sh + Math.cos(armB) * 18, 7, C.suit2);
   // body
   g.fillStyle = C.suit; g.beginPath(); g.ellipse(0, -32, 13, 16, 0, 0, 7); g.fill();
   g.fillStyle = C.dark; g.fillRect(-13, -25, 26, 5);
@@ -270,8 +278,12 @@ function drawHero(g, x, y, face, pose, t, aim) {
   // backpack
   g.fillStyle = C.dark; g.beginPath(); g.roundRect ? g.roundRect(-19, -44, 9, 20, 3) : g.rect(-19, -44, 9, 20); g.fill();
   // front leg
-  limb(g, 3, hip, 3 + Math.sin(la) * 22, hip + Math.cos(la) * 22, 9, C.suit);
-  limb(g, 3 + Math.sin(la) * 22, hip + Math.cos(la) * 22, 3 + Math.sin(la) * 22 + 5, hip + Math.cos(la) * 22, 10, C.dark);
+  if (pose === 'sit') {
+    limb(g, 3, hip, 20, hip, 9, C.suit); limb(g, 20, hip, 22 + Math.sin(sw) * 10, hip + 16, 9, C.suit); limb(g, 22 + Math.sin(sw) * 10, hip + 16, 27 + Math.sin(sw) * 10, hip + 17, 10, C.dark);
+  } else {
+    limb(g, 3, hip, 3 + Math.sin(la) * 22, hip + Math.cos(la) * 22, 9, C.suit);
+    limb(g, 3 + Math.sin(la) * 22, hip + Math.cos(la) * 22, 3 + Math.sin(la) * 22 + 5, hip + Math.cos(la) * 22, 10, C.dark);
+  }
   // head
   g.fillStyle = C.suit; g.beginPath(); g.arc(1, -58, 14, 0, 7); g.fill();
   limb(g, -6, -70, -12, -82, 3, C.suit2); limb(g, 2, -71, 4, -84, 3, C.suit2);
@@ -282,7 +294,8 @@ function drawHero(g, x, y, face, pose, t, aim) {
   g.fillStyle = '#fff3d6'; g.beginPath(); g.arc(10, -61, 2, 0, 7); g.fill();
   // front arm
   if (aim !== null && aim !== undefined) {
-    const ex = 4 + Math.cos(aim) * 20, ey = sh + Math.sin(aim) * 20;
+    const ar = pose === 'climb' ? 14 - Math.sin(t * 16) * 6 : 20;
+    const ex = 4 + Math.cos(aim) * ar, ey = sh + Math.sin(aim) * ar;
     limb(g, 4, sh, ex, ey, 7, C.suit); limb(g, ex - Math.cos(aim) * 4, ey - Math.sin(aim) * 4, ex, ey, 9, C.dark);
   } else {
     const ex = 4 + Math.sin(armA) * 18, ey = sh + Math.cos(armA) * 18;
@@ -294,7 +307,66 @@ function drawHero(g, x, y, face, pose, t, aim) {
 { const pc = $('heroPrev'), pg = pc.getContext('2d'); pg.scale(2, 2); pg.translate(55, 96); pg.scale(1, 1); drawHero(pg, 0, 0, 1, 'jump', 0, -1.1); }
 
 /* ---------- game state ---------- */
-const P = { x: 120, y: FLOOR, vx: 0, vy: 0, face: 1, ground: false, anim: 0, drop: 0, inv: 0, shoot: 0 };
+const P = { x: 120, y: FLOOR, vx: 0, vy: 0, face: 1, ground: false, anim: 0, drop: 0, inv: 0, shoot: 0, still: 0, reel: 0, on: null };
+let splats = [];
+/* autopilot: when nobody touches anything for a few seconds, Cornudín explores the room alone */
+const AI_DELAY = 4000;
+let lastInput = 0;
+const ai = { st: 'rest', t: 1.5, plat: null, tx: 0 };
+function human() { lastInput = performance.now(); ai.st = 'rest'; ai.t = 1.5; }
+function leaveSplat() { if (web.s === 'att' && web.plat !== undefined) { splats.push({ x: web.ax, y: web.ay, t: 6 }); if (splats.length > 12) splats.shift(); } }
+function aiStep(dt) {
+  ai.t -= dt;
+  if (web.s === 'none' && ai.st === 'rest') {
+    for (const d of drones) if (d.s === 'fly' && Math.hypot(d.x - P.x, d.y - (P.y - 40)) < 520 && Math.random() < dt * 1.2) { shootWeb(d.x + d.vx * 0.12, d.y); return 0; }
+  }
+  if (ai.st === 'rest') {
+    if (ai.t > 0 || !P.ground) return 0;
+    const here = P.on;
+    const opts = plats.filter(p => p !== here && p.kind !== 'floor' && p.w > 70);
+    if (Math.random() < 0.3 || !opts.length) {
+      const base = here || ROOM[0];
+      ai.tx = Math.max(base.x + 20, Math.min(base.x + base.w - 20, P.x + (Math.random() - .5) * 500)); ai.st = 'walk'; ai.t = 4; return 0;
+    }
+    const p = opts[Math.floor(Math.random() * opts.length)];
+    ai.plat = p;
+    if (p.y < P.y - 30) {
+      const ax = Math.max(p.x + 15, Math.min(p.x + p.w - 15, P.x + (p.x + p.w / 2 - P.x) * 0.6));
+      shootWeb(ax, p.y + 3); ai.st = 'zipwait'; ai.t = 1; return 0;
+    }
+    const tx = Math.max(p.x + 20, Math.min(p.x + p.w - 20, P.x));
+    P.vy = -680; P.vx = Math.max(-430, Math.min(430, (tx - P.x) * 1.3)); P.ground = false; sfx.jump();
+    ai.st = 'land'; ai.t = 2.5; return 0;
+  }
+  if (ai.st === 'walk') {
+    const dx = ai.tx - P.x;
+    if (Math.abs(dx) < 14 || ai.t <= 0) { ai.st = 'rest'; ai.t = 2 + Math.random() * 4; return 0; }
+    return Math.sign(dx);
+  }
+  if (ai.st === 'zipwait') {
+    if (web.s === 'att') { ai.st = 'zip'; ai.t = 3; ai.plat = web.plat || ai.plat; }
+    else if (web.s === 'none' || ai.t <= 0) { ai.st = 'rest'; ai.t = 1; }
+    return 0;
+  }
+  if (ai.st === 'zip') {
+    if (web.s !== 'att') { ai.st = 'rest'; ai.t = 1; return 0; }
+    web.len = Math.max(36, web.len - 560 * dt); P.reel = 0.1;
+    if (P.y - 30 < web.ay || web.len <= 40 || ai.t <= 0) {
+      const p = web.plat; leaveSplat(); web = { s: 'none' };
+      P.vy = -560; P.vx = p ? Math.max(-260, Math.min(260, (p.x + p.w / 2 - P.x) * 1.5)) : 0;
+      ai.plat = p; ai.st = 'land'; ai.t = 2;
+    }
+    return 0;
+  }
+  if (ai.st === 'land') {
+    if (P.ground && P.vy === 0 && ai.t < 1.6) { ai.st = 'rest'; ai.t = 2.5 + Math.random() * 4; return 0; }
+    if (ai.t <= 0) { ai.st = 'rest'; ai.t = 1; return 0; }
+    const p = ai.plat; if (!p) return 0;
+    const dx = Math.max(p.x + 20, Math.min(p.x + p.w - 20, P.x)) - P.x;
+    return Math.abs(dx) > 10 ? Math.sign(dx) : 0;
+  }
+  ai.st = 'rest'; return 0;
+}
 let web = { s: 'none' };
 let drones = [], tokens = [], parts = [], pops = [];
 let score = 0, lives = 3, state = 'menu', spawnT = 0, shake = 0;
@@ -333,11 +405,12 @@ function shootWeb(tx, ty) {
   P.shoot = 0.3; sfx.web();
 }
 function releaseWeb() {
+  leaveSplat();
   if (web.s === 'att' && !P.ground) { P.vy -= 140; P.vx *= 1.12; }
   if (web.s === 'fly' || web.s === 'att') web = { s: 'back', x: web.s === 'att' ? web.ax : web.x, y: web.s === 'att' ? web.ay : web.y, t: 0.15 };
 }
-function attach(x, y) {
-  web = { s: 'att', ax: x, ay: y, len: Math.max(60, Math.hypot(P.x - x, P.y - 24 - y)) };
+function attach(x, y, plat) {
+  web = { s: 'att', ax: x, ay: y, plat: plat || null, len: Math.max(60, Math.hypot(P.x - x, P.y - 24 - y)) };
   burst(x, y, '#eef', 8, 160); sfx.stick();
 }
 function updWeb(dt) {
@@ -350,7 +423,7 @@ function updWeb(dt) {
         web = { s: 'back', x: web.x, y: web.y, t: 0.15 }; return;
       }
       if (web.y <= 0) return attach(web.x, 0);
-      for (const p of plats) if (web.x > p.x && web.x < p.x + p.w && web.y > p.y - 8 && web.y < p.y + p.h + 8) return attach(web.x, Math.max(p.y, Math.min(web.y, p.y + p.h)));
+      for (const p of plats) if (web.x > p.x && web.x < p.x + p.w && web.y > p.y - 8 && web.y < p.y + p.h + 8) return attach(web.x, Math.max(p.y, Math.min(web.y, p.y + p.h)), p);
       if (web.x < 0 || web.x > W || web.y > H || web.dist > 950) { web = { s: 'back', x: web.x, y: web.y, t: 0.12 }; return; }
     }
   } else if (web.s === 'back') { web.t -= dt; if (web.t <= 0) web = { s: 'none' }; }
@@ -359,8 +432,10 @@ function updWeb(dt) {
 /* ---------- update ---------- */
 function update(dt) {
   const L = keys.ArrowLeft || keys.KeyA || keys.padL, R = keys.ArrowRight || keys.KeyD || keys.padR;
-  const dir = (R ? 1 : 0) - (L ? 1 : 0);
+  let dir = (R ? 1 : 0) - (L ? 1 : 0);
+  if (performance.now() - lastInput > AI_DELAY && webPointer === null) dir = aiStep(dt);
   const att = web.s === 'att';
+  P.reel -= dt;
   P.anim += dt; P.inv -= dt; P.drop -= dt; P.shoot -= dt;
   if (P.ground) {
     P.vx += dir * 2600 * dt; if (!dir) P.vx *= Math.pow(0.0005, dt);
@@ -372,21 +447,25 @@ function update(dt) {
   }
   if (dir) P.face = dir;
   if (att) {
-    if (keys.KeyW || keys.ArrowUp) web.len = Math.max(60, web.len - 380 * dt);
+    if (keys.KeyW || keys.ArrowUp) { web.len = Math.max(60, web.len - 380 * dt); P.reel = 0.1; }
     if (keys.KeyS || keys.ArrowDown) web.len = Math.min(900, web.len + 380 * dt);
   }
   P.vy += 2200 * dt; P.vy = Math.min(P.vy, 1400);
   const spd = Math.hypot(P.vx, P.vy); if (spd > 1500) { P.vx *= 1500 / spd; P.vy *= 1500 / spd; }
   const prevY = P.y;
   P.x += P.vx * dt; P.y += P.vy * dt;
-  P.ground = false;
+  const wasGround = P.ground, fallV = P.vy;
+  P.ground = false; P.on = null;
   for (const p of plats) {
     if (P.x + 10 < p.x || P.x - 10 > p.x + p.w) continue;
     const solid = p.kind === 'floor';
     if (!solid && (P.drop > 0)) continue;
-    if (P.vy >= 0 && prevY <= p.y + (p.kind === 'auto' ? 16 : 2) && P.y >= p.y) { P.y = p.y; P.vy = 0; P.ground = true; }
+    if (P.vy >= 0 && prevY <= p.y + (p.kind === 'auto' ? 16 : 2) && P.y >= p.y) { P.y = p.y; P.vy = 0; P.ground = true; P.on = p; }
   }
-  if (P.y > FLOOR) { P.y = FLOOR; P.vy = 0; P.ground = true; }
+  if (P.y > FLOOR) { P.y = FLOOR; P.vy = 0; P.ground = true; P.on = ROOM[0]; }
+  if (P.ground && !wasGround && fallV > 380) burst(P.x, P.y - 2, 'rgba(230,230,240,.8)', 8, 120);
+  P.still = (P.ground && Math.abs(P.vx) < 25 && !dir && web.s === 'none') ? P.still + dt : 0;
+  for (const s of splats) s.t -= dt; splats = splats.filter(s => s.t > 0);
   if (P.y < 70) { P.y = 70; if (P.vy < 0) P.vy = 0; }
   if (P.x < 18) { P.x = 18; P.vx = Math.abs(P.vx) * 0.3; }
   if (P.x > W - 18) { P.x = W - 18; P.vx = -Math.abs(P.vx) * 0.3; }
@@ -472,7 +551,7 @@ function drawWebLine(x1, y1, x2, y2) {
   ctx.strokeStyle = '#f4f6ff'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
 }
 function drawSplat(x, y) {
-  ctx.strokeStyle = '#f4f6ff'; ctx.lineWidth = 1.6;
+  ctx.strokeStyle = '#f4f6ff'; ctx.lineWidth = 2;
   for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * 14, y + Math.sin(a) * 14); ctx.stroke(); }
   for (const r of [6, 11]) { ctx.beginPath(); for (let i = 0; i <= 8; i++) { const a = i / 8 * 6.283; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } ctx.stroke(); }
 }
@@ -486,6 +565,7 @@ function draw() {
   if (mode !== 'room') {
     for (const p of plats) {
       if (p.kind === 'floor') continue;
+      if (state !== 'edit') continue;
       if (p.kind === 'auto') { ctx.fillStyle = 'rgba(255,138,31,.9)'; ctx.fillRect(p.x, p.y - 2, p.w, 5); ctx.fillStyle = 'rgba(255,138,31,.25)'; ctx.fillRect(p.x, p.y - 8, p.w, 4); continue; }
       if (state === 'edit') { ctx.fillStyle = 'rgba(25,194,173,.28)'; ctx.fillRect(p.x, p.y, p.w, p.h); ctx.strokeStyle = '#19c2ad'; ctx.lineWidth = 3; ctx.strokeRect(p.x, p.y, p.w, p.h); }
       else { ctx.fillStyle = 'rgba(25,194,173,.85)'; ctx.fillRect(p.x, p.y - 2, p.w, 5); }
@@ -503,6 +583,8 @@ function draw() {
     ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i < 6; i++) { ctx.moveTo(0, 0); ctx.lineTo(Math.cos(i) * 9, Math.sin(i) * 9); } ctx.stroke();
     ctx.restore();
   }
+  for (const sp of splats) { ctx.globalAlpha = Math.min(1, sp.t / 1.5) * 0.9; drawSplat(sp.x, sp.y); }
+  ctx.globalAlpha = 1;
   for (const d of drones) drawDrone(d);
   // web
   const h = hand();
@@ -512,7 +594,11 @@ function draw() {
   // hero
   let pose = P.ground ? (Math.abs(P.vx) > 40 ? 'run' : 'idle') : 'jump';
   let aim = null;
-  if (web.s === 'att') { pose = 'swing'; aim = Math.atan2(web.ay - (P.y - 42), (web.ax - P.x) * P.face); }
+  if (P.still > 1.8 && web.s !== 'fly' && P.shoot <= 0) {
+    pose = 'sit';
+    const p = P.on; if (p && p.kind !== 'floor') { if (P.x - p.x < 40) P.face = -1; else if (p.x + p.w - P.x < 40) P.face = 1; }
+  }
+  if (web.s === 'att') { pose = P.reel > 0 ? 'climb' : 'swing'; aim = Math.atan2(web.ay - (P.y - 42), (web.ax - P.x) * P.face); }
   else if (web.s === 'fly' || P.shoot > 0) { const tx = web.s === 'fly' ? web.x : (aimPt ? aimPt.x : P.x + P.face * 100), ty = web.s === 'fly' ? web.y : (aimPt ? aimPt.y : P.y - 42); aim = Math.atan2(ty - (P.y - 42), (tx - P.x) * P.face); }
   if (!(P.inv > 0 && Math.floor(P.inv * 12) % 2)) {
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(P.x, P.ground ? P.y : FLOOR, 18, 5, 0, 0, 7); ctx.fill();
@@ -554,7 +640,7 @@ function show(id) {
   $('pEdit').hidden = mode === 'room';
 }
 const touchDev = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
-function start() { audio(); reset(); state = 'play'; show(null); last = performance.now(); }
+function start() { audio(); reset(); splats = []; human(); state = 'play'; show(null); last = performance.now(); }
 function useRoom() { stopCam(); mode = 'room'; plats = ROOM; start(); }
 function buildUserPlats() { plats = [ROOM[0]].concat(userPlats.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h, kind: 'user' })), autoOn && mode !== 'room' ? autoPlats : []); }
 /* automatic edge detection: finds horizontal borders (tops of shelves, frames, furniture) */
@@ -656,6 +742,7 @@ $('oMenu').onclick = () => { state = 'menu'; show('menu'); };
 
 addEventListener('keydown', e => {
   keys[e.code] = true;
+  if (state === 'play') human();
   if (state === 'play') {
     if (e.code === 'Space' || ((e.code === 'KeyW' || e.code === 'ArrowUp') && web.s !== 'att')) { e.preventDefault(); jump(); }
     if ((e.code === 'KeyS' || e.code === 'ArrowDown') && P.ground && web.s !== 'att') P.drop = 0.25;
@@ -665,12 +752,12 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 function jump() {
-  if (web.s === 'att') { web = { s: 'back', x: web.ax, y: web.ay, t: 0.15 }; P.vy = Math.min(P.vy, 0) - 640; sfx.jump(); return; }
+  if (web.s === 'att') { leaveSplat(); web = { s: 'back', x: web.ax, y: web.ay, t: 0.15 }; P.vy = Math.min(P.vy, 0) - 640; sfx.jump(); return; }
   if (P.ground) { P.vy = -860; P.ground = false; sfx.jump(); }
 }
 function padBtn(id, key, fn) {
   const b = $(id);
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); b.classList.add('dn'); if (key) keys[key] = true; if (fn) fn(); try { b.setPointerCapture(e.pointerId); } catch (_) {} });
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); b.classList.add('dn'); human(); if (key) keys[key] = true; if (fn) fn(); try { b.setPointerCapture(e.pointerId); } catch (_) {} });
   const up = e => { b.classList.remove('dn'); if (key) keys[key] = false; };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
 }
@@ -682,7 +769,7 @@ function normRect(d) { return { x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1)
 cv.addEventListener('pointerdown', e => {
   e.preventDefault(); audio();
   const p = toWorld(e.clientX, e.clientY);
-  if (state === 'play') { webPointer = e.pointerId; aimPt = p; shootWeb(p.x, p.y); }
+  if (state === 'play') { human(); webPointer = e.pointerId; aimPt = p; shootWeb(p.x, p.y); }
   else if (state === 'edit') { drag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y, id: e.pointerId }; try { cv.setPointerCapture(e.pointerId); } catch (_) {} }
 });
 cv.addEventListener('pointermove', e => {
