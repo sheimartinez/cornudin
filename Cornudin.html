@@ -58,9 +58,10 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 
 <div class="ov" id="edit" hidden style="background:none;align-items:flex-start;pointer-events:none">
   <div class="card" style="pointer-events:auto;padding:12px 14px;width:min(760px,100%)">
-    <div style="font-size:14px;color:#d8d3f3">Apoyá el celular para que no se mueva. Arrastrá un rectángulo sobre cada mueble, estante o cuadro. Tocá uno para borrarlo. El personaje podrá pararse arriba y colgarse con la tela.</div>
+    <div style="font-size:14px;color:#d8d3f3">Apuntá a tu pared con buena luz. Las líneas naranjas son los bordes que el juego encontró solo (se actualizan en vivo). Si falta alguno, arrastrá un rectángulo encima; tocá uno turquesa para borrarlo. Tocá uno para borrarlo. El personaje podrá pararse arriba y colgarse con la tela.</div>
     <div class="btns" style="margin:8px 0 0">
       <button id="eGo">¡Jugar!</button>
+      <button class="hot" id="eAuto">Detección automática: sí</button>
       <button class="alt" id="eNew">Otra foto</button>
       <button class="alt" id="eClear">Borrar todo</button>
       <button class="alt" id="eBack">Menú</button>
@@ -349,7 +350,7 @@ function updWeb(dt) {
         web = { s: 'back', x: web.x, y: web.y, t: 0.15 }; return;
       }
       if (web.y <= 0) return attach(web.x, 0);
-      for (const p of plats) if (web.x > p.x && web.x < p.x + p.w && web.y > p.y && web.y < p.y + p.h) return attach(web.x, web.y);
+      for (const p of plats) if (web.x > p.x && web.x < p.x + p.w && web.y > p.y - 8 && web.y < p.y + p.h + 8) return attach(web.x, Math.max(p.y, Math.min(web.y, p.y + p.h)));
       if (web.x < 0 || web.x > W || web.y > H || web.dist > 950) { web = { s: 'back', x: web.x, y: web.y, t: 0.12 }; return; }
     }
   } else if (web.s === 'back') { web.t -= dt; if (web.t <= 0) web = { s: 'none' }; }
@@ -383,7 +384,7 @@ function update(dt) {
     if (P.x + 10 < p.x || P.x - 10 > p.x + p.w) continue;
     const solid = p.kind === 'floor';
     if (!solid && (P.drop > 0)) continue;
-    if (P.vy >= 0 && prevY <= p.y + 2 && P.y >= p.y) { P.y = p.y; P.vy = 0; P.ground = true; }
+    if (P.vy >= 0 && prevY <= p.y + (p.kind === 'auto' ? 16 : 2) && P.y >= p.y) { P.y = p.y; P.vy = 0; P.ground = true; }
   }
   if (P.y > FLOOR) { P.y = FLOOR; P.vy = 0; P.ground = true; }
   if (P.y < 70) { P.y = 70; if (P.vy < 0) P.vy = 0; }
@@ -485,6 +486,7 @@ function draw() {
   if (mode !== 'room') {
     for (const p of plats) {
       if (p.kind === 'floor') continue;
+      if (p.kind === 'auto') { ctx.fillStyle = 'rgba(255,138,31,.9)'; ctx.fillRect(p.x, p.y - 2, p.w, 5); ctx.fillStyle = 'rgba(255,138,31,.25)'; ctx.fillRect(p.x, p.y - 8, p.w, 4); continue; }
       if (state === 'edit') { ctx.fillStyle = 'rgba(25,194,173,.28)'; ctx.fillRect(p.x, p.y, p.w, p.h); ctx.strokeStyle = '#19c2ad'; ctx.lineWidth = 3; ctx.strokeRect(p.x, p.y, p.w, p.h); }
       else { ctx.fillStyle = 'rgba(25,194,173,.85)'; ctx.fillRect(p.x, p.y - 2, p.w, 5); }
     }
@@ -535,6 +537,7 @@ function heart(x, y) { ctx.beginPath(); ctx.moveTo(x, y + 12); ctx.bezierCurveTo
 let last = performance.now();
 function frame(now) {
   let dt = Math.min(0.033, (now - last) / 1000); last = now;
+  if ((state === 'play' || state === 'edit') && mode !== 'room' && autoOn) { detT -= dt; if (detT <= 0) { detT = mode === 'live' ? 0.5 : 1e9; try { detect(); } catch (e) { detT = 2; } } }
   if (state === 'play') { update(dt / 2); update(dt / 2); }
   else if (state === 'menu') { P.anim += dt; for (const t of tokens) t.t += dt; for (const d of drones) d.ph += dt * 2.4; }
   draw();
@@ -553,8 +556,63 @@ function show(id) {
 const touchDev = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 function start() { audio(); reset(); state = 'play'; show(null); last = performance.now(); }
 function useRoom() { stopCam(); mode = 'room'; plats = ROOM; start(); }
-function buildUserPlats() { plats = [ROOM[0]].concat(userPlats.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h, kind: 'user' }))); }
-function openEdit() { buildUserPlats(); state = 'edit'; show('edit'); }
+function buildUserPlats() { plats = [ROOM[0]].concat(userPlats.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h, kind: 'user' })), autoOn && mode !== 'room' ? autoPlats : []); }
+/* automatic edge detection: finds horizontal borders (tops of shelves, frames, furniture) */
+let autoOn = store.get('auto', true), autoPlats = [], detT = 0;
+const DW = 192, DH = 108, dc = document.createElement('canvas'); dc.width = DW; dc.height = DH;
+const dg = dc.getContext('2d', { willReadFrequently: true });
+function detect() {
+  const live = mode === 'live', src = live ? vid : photo;
+  const sw = live ? vid.videoWidth : (photo && photo.width), sh = live ? vid.videoHeight : (photo && photo.height);
+  if (!src || !sw || !sh) return;
+  const r = Math.max(DW / sw, DH / sh), w = sw * r, h = sh * r;
+  dg.drawImage(src, (DW - w) / 2, (DH - h) / 2, w, h);
+  const d = dg.getImageData(0, 0, DW, DH).data, N = DW * DH;
+  const g = new Float32Array(N), s2 = new Float32Array(N), e = new Float32Array(N);
+  for (let i = 0; i < N; i++) g[i] = d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11;
+  for (let y = 0; y < DH; y++) for (let x = 1; x < DW - 1; x++) { const i = y * DW + x; s2[i] = (g[i - 1] + 2 * g[i] + g[i + 1]) / 4; }
+  let sum = 0, n = 0;
+  for (let y = 2; y < DH - 2; y++) for (let x = 1; x < DW - 1; x++) {
+    const i = y * DW + x, v = Math.abs((s2[i + DW] + s2[i + 2 * DW]) - (s2[i - DW] + s2[i - 2 * DW])) / 2;
+    e[i] = v; sum += v; n++;
+  }
+  const T = Math.max(14, (sum / n) * 3.2), segs = [];
+  for (let y = 4; y < DH - 8; y++) {
+    let x0 = -1, last = -1;
+    for (let x = 1; x < DW - 1; x++) {
+      const i = y * DW + x, on = e[i] > T || e[i - DW] > T || e[i + DW] > T;
+      if (on) { if (x0 < 0) x0 = x; last = x; }
+      else if (x0 >= 0 && x - last > 2) { if (last - x0 >= 16) segs.push({ x0, x1: last, y }); x0 = -1; }
+    }
+    if (x0 >= 0 && last - x0 >= 16) segs.push({ x0, x1: last, y });
+  }
+  segs.sort((a, b) => (b.x1 - b.x0) - (a.x1 - a.x0));
+  const kept = [];
+  for (const sg of segs) {
+    if (kept.some(k => Math.abs(k.y - sg.y) <= 4 && Math.min(k.x1, sg.x1) - Math.max(k.x0, sg.x0) > 0.3 * (sg.x1 - sg.x0))) continue;
+    kept.push(sg); if (kept.length >= 12) break;
+  }
+  for (const k of kept) {
+    let bestY = k.y, bestV = -1;
+    for (let y = Math.max(2, k.y - 3); y <= Math.min(DH - 3, k.y + 3); y++) {
+      let v = 0; for (let x = k.x0; x <= k.x1; x++) v += e[y * DW + x];
+      if (v > bestV) { bestV = v; bestY = y; }
+    }
+    k.y = bestY + 0.5;
+  }
+  const sx = W / DW, sy = H / DH;
+  const found = kept.map(k => ({ x: k.x0 * sx, y: k.y * sy - 2, w: (k.x1 - k.x0) * sx, h: 16, kind: 'auto' }));
+  const next = [];
+  for (const f of found) {
+    const o = autoPlats.find(o => !o.used && Math.abs(o.y - f.y) < 30 && Math.min(o.x + o.w, f.x + f.w) - Math.max(o.x, f.x) > 0);
+    if (o) { o.used = true; next.push({ x: o.x * .5 + f.x * .5, y: o.y * .5 + f.y * .5, w: o.w * .5 + f.w * .5, h: 16, kind: 'auto', miss: 0 }); }
+    else next.push(Object.assign({}, f, { miss: 0 }));
+  }
+  for (const o of autoPlats) if (!o.used && (o.miss || 0) < 2) next.push({ x: o.x, y: o.y, w: o.w, h: 16, kind: 'auto', miss: (o.miss || 0) + 1 });
+  autoPlats = next; buildUserPlats();
+}
+function setAutoLabel() { $('eAuto').textContent = 'Detección automática: ' + (autoOn ? 'sí' : 'no'); }
+function openEdit() { autoPlats = []; detT = 0; buildUserPlats(); state = 'edit'; show('edit'); }
 $('bPlay').onclick = useRoom;
 $('bPhoto').onclick = () => { stopCam(); if (photo) { mode = 'photo'; openEdit(); } else $('file').click(); };
 const vid = document.createElement('video'); vid.muted = true; vid.playsInline = true; vid.setAttribute('playsinline', '');
@@ -582,6 +640,8 @@ $('file').onchange = e => {
   img.src = URL.createObjectURL(f); e.target.value = '';
 };
 $('eGo').onclick = () => { buildUserPlats(); start(); };
+$('eAuto').onclick = () => { autoOn = !autoOn; store.set('auto', autoOn); setAutoLabel(); detT = 0; buildUserPlats(); };
+setAutoLabel();
 $('eNew').onclick = () => { if (mode === 'live') startCam(); else $('file').click(); };
 $('eClear').onclick = () => { userPlats = []; store.set('plats', userPlats); buildUserPlats(); };
 $('eBack').onclick = () => { state = 'menu'; show('menu'); };
